@@ -18,9 +18,12 @@ import {
 } from './firebase.js';
 
 const STORAGE_KEY = 'fallout_coc_characters_v1';
+const THEME_STORAGE_KEY = 'fallout_pipboy_color_v1';
+const DEFAULT_PIPBOY_COLOR = '#14f158';
 
 class FalloutApp {
   constructor() {
+    this.initTheme();
     this.characters = this.loadLocalCharacters();
     this.currentCharId = null;
     this.user = null;
@@ -31,6 +34,78 @@ class FalloutApp {
     this.initConnectivity();
     this.initAuth();
     this.renderLibrary();
+  }
+
+  /* ==================== TEMA / COR DO PIP-BOY ==================== */
+  initTheme() {
+    const savedColor = localStorage.getItem(THEME_STORAGE_KEY) || DEFAULT_PIPBOY_COLOR;
+    this.applyPipboyColor(savedColor, false);
+  }
+
+  async applyPipboyColor(hex, save = true) {
+    document.documentElement.style.setProperty('--primary', hex);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', hex);
+
+    if (save) {
+      localStorage.setItem(THEME_STORAGE_KEY, hex);
+      const char = this.getCurrentChar();
+      if (char) {
+        char.pipboyColor = hex;
+        await this.persistCharacter(char);
+      }
+    }
+  }
+
+  openThemeModal() {
+    const char = this.getCurrentChar();
+    const current = (char && char.pipboyColor) || localStorage.getItem(THEME_STORAGE_KEY) || DEFAULT_PIPBOY_COLOR;
+    const presets = [
+      { name: 'Verde Vault-Tec (Fallout 3/4)', color: '#14f158' },
+      { name: 'Âmbar Mojave (New Vegas)', color: '#ffb000' },
+      { name: 'Monocromático P&B (Clássico)', color: '#f2f2f2' },
+      { name: 'Azul Nuka-Quantum', color: '#38bdf8' },
+      { name: 'Ciano Institute', color: '#2dd4bf' },
+      { name: 'Vermelho Alerta', color: '#ff5252' }
+    ];
+
+    this.showModal(
+      char ? `Calibração do Visor — ${this.escape(char.name)}` : 'Calibração de Fósforo do Pip-Boy',
+      `
+      <p class="muted small" style="margin-bottom:12px;">
+        Escolha um espectro clássico ou personalize a cor do visor${char ? ' (salvo nesta ficha e na nuvem)' : ''}:
+      </p>
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:8px; margin-bottom:16px;">
+        ${presets.map((p) => `
+          <button class="item-row" style="cursor:pointer; border-color:${p.color}; justify-content:flex-start;" onclick="App.selectPresetColor('${p.color}')">
+            <span style="display:inline-block; width:16px; height:16px; border-radius:4px; background:${p.color};"></span>
+            <strong style="color:${p.color}; font-family:var(--font-mono); font-size:0.84rem;">${p.name}</strong>
+          </button>
+        `).join('')}
+      </div>
+      <div class="item-row">
+        <label style="display:flex; align-items:center; gap:10px;">
+          <strong>Cor Personalizada:</strong>
+          <input id="custom-pipboy-color" type="color" value="${current}" oninput="App.applyPipboyColor(this.value, false)" onchange="App.applyPipboyColor(this.value, true)" style="width:48px; height:34px; padding:2px; cursor:pointer;" />
+        </label>
+        <button class="btn btn-primary btn-sm" onclick="App.confirmCustomColor()">Aplicar</button>
+      </div>
+      `
+    );
+  }
+
+  async selectPresetColor(hex) {
+    await this.applyPipboyColor(hex, true);
+    this.openThemeModal();
+  }
+
+  async confirmCustomColor() {
+    const picker = document.getElementById('custom-pipboy-color');
+    if (picker) {
+      await this.applyPipboyColor(picker.value, true);
+    }
+    this.forceCloseModal();
+    this.toast('Espectro do Pip-Boy calibrado!');
   }
 
   /* ==================== PWA & CONECTIVIDADE ==================== */
@@ -123,7 +198,6 @@ class FalloutApp {
       });
       this.characters = Array.from(map.values());
       this.saveLocalCharacters();
-      // Envia fichas locais que ainda não estavam na nuvem
       for (const c of this.characters) {
         await saveCharacterToCloud(this.user.uid, c);
       }
@@ -171,12 +245,10 @@ class FalloutApp {
   /* ==================== CÁLCULOS DE REGRAS DO SISTEMA ==================== */
   getEffectiveSpecial(char) {
     const base = { ...char.special };
-    // Doença de Radiação (40% - 59%): -10% em S e E
     if (char.rad >= 40 && char.rad <= 59) {
       base.S = Math.max(5, base.S - 10);
       base.E = Math.max(5, base.E - 10);
     }
-    // Power Armor vestida: +10% Força (máx 95%)
     if (char.powerArmorEquipped) {
       base.S = Math.min(95, base.S + 10);
     }
@@ -185,14 +257,11 @@ class FalloutApp {
 
   calculateDerived(char) {
     const eff = this.getEffectiveSpecial(char);
-    // PV Base = floor(E / 5) + 15
     let hpMax = Math.floor(eff.E / 5) + 15;
 
-    // Perk Doador de Vida (+4 PV cada)
     const lifegiverCount = char.perks.filter((p) => p.id === 'doador_vida').length;
     hpMax += lifegiverCount * 4;
 
-    // Penalidades de Radiação no PV Máximo
     let radStage = 'Limpo / Traços (0–19%)';
     if (char.rad >= 100) {
       radStage = 'ÓBITO POR RADIAÇÃO (100%)';
@@ -212,26 +281,21 @@ class FalloutApp {
     }
     hpMax = Math.max(1, hpMax);
 
-    // PA Máximo = 5 (+1 com Action Boy/Girl)
     const hasActionBoy = char.perks.some((p) => p.id === 'action_boy');
     const apMax = hasActionBoy ? 6 : 5;
 
-    // Bônus Dano Corpo a Corpo
     let meleeBonus = '+0';
     if (eff.S >= 80) meleeBonus = '+2';
     else if (eff.S >= 60) meleeBonus = '+1';
 
-    // Capacidade de Carga = 2 * S (+25 kg com Costas Largas)
     const hasStrongBack = char.perks.some((p) => p.id === 'costas_largas');
     const maxWeight = eff.S * 2 + (hasStrongBack ? 25 : 0);
 
-    // Peso atual carregado
     let currentWeight = 0;
     char.weapons.forEach((w) => { currentWeight += Number(w.weight || 0) * (w.qty || 1); });
     char.items.forEach((it) => { currentWeight += Number(it.weight || 0) * (it.qty || 1); });
     if (char.equippedArmor) {
       const armor = char.equippedArmor;
-      // Power Armor tem peso anulado quando vestida
       if (!(armor.isPowerArmor && char.powerArmorEquipped)) {
         currentWeight += Number(armor.weight || 0);
       }
@@ -241,7 +305,6 @@ class FalloutApp {
     if (currentWeight > maxWeight + 20) weightStatus = 'IMOBILIZADO (+20kg acima)';
     else if (currentWeight > maxWeight) weightStatus = 'SOBRECARREGADO (2 PA/3m)';
 
-    // RD Total
     let dr = char.equippedArmor ? Number(char.equippedArmor.dr || 0) : 0;
     if (char.perks.some((p) => p.id === 'casca_grossa')) dr += 2;
 
@@ -274,6 +337,9 @@ class FalloutApp {
   /* ==================== NAVEGAÇÃO ==================== */
   goHome() {
     this.currentCharId = null;
+    const globalColor = localStorage.getItem(THEME_STORAGE_KEY) || DEFAULT_PIPBOY_COLOR;
+    this.applyPipboyColor(globalColor, false);
+
     document.getElementById('view-library').classList.remove('hidden');
     document.getElementById('view-wizard').classList.add('hidden');
     document.getElementById('view-sheet').classList.add('hidden');
@@ -282,6 +348,11 @@ class FalloutApp {
 
   openSheet(id) {
     this.currentCharId = id;
+    const char = this.getCurrentChar();
+    if (char && char.pipboyColor) {
+      this.applyPipboyColor(char.pipboyColor, false);
+    }
+
     document.getElementById('view-library').classList.add('hidden');
     document.getElementById('view-wizard').classList.add('hidden');
     document.getElementById('view-sheet').classList.remove('hidden');
@@ -313,11 +384,14 @@ class FalloutApp {
 
     grid.innerHTML = this.characters.map((c) => {
       const d = this.calculateDerived(c);
+      const badgeDot = c.pipboyColor
+        ? `<span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:${c.pipboyColor}; margin-right:6px;"></span>`
+        : '';
       return `
         <div class="char-card">
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h3>${this.escape(c.name || 'Sem Nome')}</h3>
+              <h3>${badgeDot}${this.escape(c.name || 'Sem Nome')}</h3>
               <span class="badge">Nv ${c.level}</span>
             </div>
             <p class="muted small">Origem: ${c.origin} • ${c.equippedArmor ? c.equippedArmor.name : 'Sem armadura'}</p>
@@ -402,7 +476,6 @@ class FalloutApp {
       return;
     }
     st.isTag = !st.isTag;
-    // Garante que não passe de 75% na criação
     const def = SKILLS_DEF.find((s) => s.id === skillId);
     const base = this.getSkillBase(def, this.wizardState.special);
     const maxPts = Math.max(0, 75 - base - (st.isTag ? 15 : 0));
@@ -587,7 +660,6 @@ class FalloutApp {
       return;
     }
 
-    // Finaliza criação
     const hpMax = Math.floor(w.special.E / 5) + 15;
     let weapons = [];
     let items = [];
@@ -636,6 +708,7 @@ class FalloutApp {
       origin: w.origin,
       level: 1,
       xp: 0,
+      pipboyColor: localStorage.getItem(THEME_STORAGE_KEY) || DEFAULT_PIPBOY_COLOR,
       special: { ...w.special },
       hp: hpMax,
       ap: 5,
@@ -667,14 +740,12 @@ class FalloutApp {
     if (char.hp > d.hpMax) char.hp = d.hpMax;
     if (char.ap > d.apMax) char.ap = d.apMax;
 
-    // Cabeçalho
     document.getElementById('sheet-name').value = char.name;
     document.getElementById('sheet-origin').value = char.origin;
     document.getElementById('sheet-level').value = char.level;
     document.getElementById('sheet-xp').value = char.xp;
     document.getElementById('sheet-next-xp').textContent = `/ ${char.level * 500} XP`;
 
-    // Vitais
     document.getElementById('val-hp').textContent = char.hp;
     document.getElementById('val-hp-max').textContent = d.hpMax;
     document.getElementById('hp-warning').textContent =
@@ -704,10 +775,8 @@ class FalloutApp {
     cardWeight.classList.toggle('warn', d.currentWeight > d.maxWeight && d.currentWeight <= d.maxWeight + 20);
     cardWeight.classList.toggle('danger', d.currentWeight > d.maxWeight + 20);
 
-    // Power Armor toggle
     document.getElementById('toggle-power-armor').checked = !!char.powerArmorEquipped;
 
-    // Grid S.P.E.C.I.A.L.
     document.getElementById('special-grid').innerHTML = SPECIAL_DEFS.map((s) => {
       const val = d.eff[s.key];
       const raw = char.special[s.key];
@@ -725,7 +794,6 @@ class FalloutApp {
       `;
     }).join('');
 
-    // Tabela das 13 Perícias
     document.getElementById('skills-tbody').innerHTML = SKILLS_DEF.map((s) => {
       const st = char.skills[s.id] || { points: 0, growth: 0, isTag: false, checked: false };
       const base = this.getSkillBase(s, d.eff);
@@ -750,7 +818,6 @@ class FalloutApp {
       `;
     }).join('');
 
-    // Aba Combate: Armas
     const weaponsContainer = document.getElementById('combat-weapons-list');
     if (char.weapons.length === 0) {
       weaponsContainer.innerHTML = `<p class="muted">Nenhuma arma equipada ou carregada. Adicione pelo catálogo.</p>`;
@@ -783,7 +850,6 @@ class FalloutApp {
       }).join('');
     }
 
-    // Aba Inventário
     document.getElementById('sheet-caps').value = char.caps;
     const invList = document.getElementById('inventory-list');
     let invHTML = '';
@@ -815,7 +881,6 @@ class FalloutApp {
     `).join('');
     invList.innerHTML = invHTML || `<p class="muted">Mochila vazia.</p>`;
 
-    // Vícios
     const addList = document.getElementById('addictions-list');
     if (!char.addictions || char.addictions.length === 0) {
       addList.innerHTML = `<p class="muted small">Nenhum vício químico ativo.</p>`;
@@ -831,7 +896,6 @@ class FalloutApp {
       `).join('');
     }
 
-    // Aba Perks & Notas
     const allowedPerks = Math.floor(char.level / 2);
     document.getElementById('perks-count').textContent = char.perks.length;
     document.getElementById('perks-allowed').textContent = allowedPerks;
@@ -869,7 +933,6 @@ class FalloutApp {
     const diff = lvl - char.level;
     char.level = lvl;
     if (diff > 0) {
-      // +5% Radiação passiva por nível ganho
       const hasRadRes = char.perks.some((p) => p.id === 'resistencia_rad');
       const radGain = hasRadRes ? Math.ceil(diff * 2.5) : diff * 5;
       char.rad = Math.min(100, char.rad + radGain);
@@ -1095,19 +1158,19 @@ class FalloutApp {
     const target = Number(document.getElementById('roll-target').value) || 50;
     const mod = Number(document.getElementById('roll-mod').value) || 0;
 
-    const units = Math.floor(Math.random() * 10); // 0..9
+    const units = Math.floor(Math.random() * 10);
     const tensCount = Math.abs(mod) + 1;
     const tensRolls = [];
     for (let i = 0; i < tensCount; i++) {
-      tensRolls.push(Math.floor(Math.random() * 10) * 10); // 00, 10..90
+      tensRolls.push(Math.floor(Math.random() * 10) * 10);
     }
 
     const computeD100 = (t, u) => (t === 0 && u === 0 ? 100 : t + u);
     const candidates = tensRolls.map((t) => computeD100(t, units));
 
     let finalRoll = candidates[0];
-    if (mod > 0) finalRoll = Math.min(...candidates); // Dado Bônus = menor dezena
-    if (mod < 0) finalRoll = Math.max(...candidates); // Dado Penalidade = maior dezena
+    if (mod > 0) finalRoll = Math.min(...candidates);
+    if (mod < 0) finalRoll = Math.max(...candidates);
 
     const critFailThreshold = target >= 50 ? 100 : 96;
     let outcome = '';
