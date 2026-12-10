@@ -29,7 +29,6 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 
-// Firestore com cache persistente local para funcionar offline sem travar
 export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
 });
@@ -53,7 +52,7 @@ export async function saveCharacterToCloud(uid, character) {
   const ref = doc(db, "users", uid, "characters", character.id);
   await setDoc(ref, {
     ...character,
-    updatedAt: Date.now()
+    updatedAt: character.updatedAt || Date.now()
   }, { merge: true });
 }
 
