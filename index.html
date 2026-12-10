@@ -25,6 +25,7 @@
 
     <div class="topbar-actions">
       <button id="btn-install-pwa" class="btn btn-outline hidden" title="Instalar App">📲 Instalar</button>
+      <button id="btn-theme" class="btn btn-outline" onclick="App.openThemeModal()" title="Cor do Pip-Boy">🎨 Cor</button>
       <button id="btn-guide" class="btn btn-outline" onclick="App.openGuideModal()">📖 Guia</button>
       <div id="auth-area">
         <button id="btn-login" class="btn btn-primary" onclick="App.loginGoogle()">☁️ Entrar Google</button>
@@ -95,6 +96,7 @@
       </div>
 
       <div class="sheet-top-actions">
+        <button class="btn btn-outline btn-sm" onclick="App.openThemeModal()">🎨 Visor</button>
         <button class="btn btn-outline btn-sm" onclick="App.openDiceRoller()">🎲 Rolar d%</button>
         <button class="btn btn-outline btn-sm" onclick="App.sessionEndRoll()">☑ Fim de Sessão</button>
         <button class="btn btn-outline btn-sm" onclick="App.exportCurrentJSON()">📤 JSON</button>
@@ -283,7 +285,7 @@
     </section>
   </main>
 
-  <!-- MODAL GENÉRICO (ROLADOR d%, CATÁLOGO, GUIA DE REGRAS) -->
+  <!-- MODAL GENÉRICO (ROLADOR d%, CATÁLOGO, GUIA DE REGRAS, TEMA) -->
   <div id="modal-backdrop" class="modal-backdrop hidden" onclick="App.closeModal(event)">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-header">
