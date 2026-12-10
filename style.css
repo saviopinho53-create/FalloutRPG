@@ -3,12 +3,12 @@
   --bg-panel: #0e140e;
   --bg-card: #121a12;
   --primary: #14f158;
-  --primary-dim: rgba(20, 241, 88, 0.16);
-  --primary-border: rgba(20, 241, 88, 0.38);
+  --primary-dim: color-mix(in srgb, var(--primary) 16%, transparent);
+  --primary-border: color-mix(in srgb, var(--primary) 40%, transparent);
   --amber: #ffb000;
   --danger: #ff453a;
-  --text: #d7fbe0;
-  --muted: #7aa886;
+  --text: color-mix(in srgb, var(--primary) 22%, #ffffff);
+  --muted: color-mix(in srgb, var(--primary) 45%, #777777);
   --font-mono: 'Courier New', Courier, monospace;
   --font-sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
 }
@@ -429,12 +429,12 @@ body {
 
 .data-table th, .data-table td {
   padding: 9px 8px;
-  border-bottom: 1px solid rgba(20, 241, 88, 0.14);
+  border-bottom: 1px solid var(--primary-dim);
   text-align: left;
 }
 
 .data-table th { color: var(--muted); font-size: 0.76rem; }
-.skill-tag-row { background: rgba(20, 241, 88, 0.06); }
+.skill-tag-row { background: var(--primary-dim); }
 
 /* COMBAT & INVENTORY */
 .pa-reference-grid {
