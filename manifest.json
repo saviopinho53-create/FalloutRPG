@@ -1,0 +1,19 @@
+{
+  "name": "Fallout CoC — Gerenciador de Fichas",
+  "short_name": "Pip-Boy RPG",
+  "description": "Criador e gerenciador de fichas offline/online para Fallout: Sobrevivência no Ermo (d% CoC).",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090c09",
+  "theme_color": "#14f158",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23090c09'/%3E%3Ccircle cx='256' cy='256' r='200' fill='none' stroke='%2314f158' stroke-width='24'/%3E%3Cpath d='M256 116 L296 236 L416 236 L316 306 L356 416 L256 346 L156 416 L196 306 L96 236 L216 236 Z' fill='%2314f158'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
