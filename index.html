@@ -2,11 +2,11 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#14f158" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>PIP-BOY 3000 // Fallout CoC RPG</title>
+  <title>PIP-BOY 3000 // Fallout CoC RPG v3</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./style.css" />
 </head>
@@ -16,7 +16,7 @@
   <!-- TOPBAR / HEADER -->
   <header class="topbar">
     <div class="brand" onclick="App.goHome()">
-      <span class="vault-badge">76-CoC</span>
+      <span class="vault-badge">76-CoC v3</span>
       <div>
         <h1>PIP-BOY S.O.S.</h1>
         <small id="net-status" class="status-online">● SISTEMA PRONTO</small>
@@ -25,7 +25,8 @@
 
     <div class="topbar-actions">
       <button id="btn-install-pwa" class="btn btn-outline hidden" title="Instalar App">📲 Instalar</button>
-      <button id="btn-theme" class="btn btn-outline" onclick="App.openThemeModal()" title="Cor do Pip-Boy">🎨 Cor</button>
+      <button id="btn-gm" class="btn btn-outline" onclick="App.openGMMode()" title="Bestiário & Rastreador de Combate">👹 Mestre</button>
+      <button id="btn-theme" class="btn btn-outline" onclick="App.openThemeModal()" title="Cor do Pip-Boy e CRT">🎨 Visor</button>
       <button id="btn-guide" class="btn btn-outline" onclick="App.openGuideModal()">📖 Guia</button>
       <div id="auth-area">
         <button id="btn-login" class="btn btn-primary" onclick="App.loginGoogle()">☁️ Entrar Google</button>
@@ -38,7 +39,7 @@
     <div class="section-header">
       <div>
         <h2>REGISTROS DE SOBREVIVENTES</h2>
-        <p class="muted">Fichas salvas localmente e sincronizadas na nuvem Vault-Tec.</p>
+        <p class="muted">Fichas salvas localmente e sincronizadas na nuvem Vault-Tec (Regras v3).</p>
       </div>
       <div class="btn-group">
         <button class="btn btn-outline" onclick="App.importJSON()">📥 Importar JSON</button>
@@ -95,17 +96,20 @@
         </div>
       </div>
 
-      <div class="sheet-top-actions">
-        <button class="btn btn-outline btn-sm" onclick="App.openThemeModal()">🎨 Visor</button>
+      <div class="sheet-top-actions btn-group">
+        <button class="btn btn-outline btn-sm" onclick="App.longRest()" title="Descanso longo (8h em abrigo): +1d6 + ⌊E/20⌋ PV">🛏️ Descanso</button>
         <button class="btn btn-outline btn-sm" onclick="App.openDiceRoller()">🎲 Rolar d%</button>
         <button class="btn btn-outline btn-sm" onclick="App.sessionEndRoll()">☑ Fim de Sessão</button>
         <button class="btn btn-outline btn-sm" onclick="App.exportCurrentJSON()">📤 JSON</button>
       </div>
     </div>
 
-    <!-- Barra de Status Vitais (PV, PA, Sorte, Radiação, RD, Carga) -->
+    <!-- Banner de Chems Ativos na Cena -->
+    <div id="active-chems-bar" class="banner active-chems-bar hidden"></div>
+
+    <!-- Barra de Status Vitais -->
     <div class="vitals-grid">
-      <div class="vital-card">
+      <div class="vital-card" id="card-hp">
         <div class="vital-label">PONTOS DE VIDA (PV)</div>
         <div class="vital-controls">
           <button class="btn-mini" onclick="App.adjustVital('hp', -1)">-</button>
@@ -113,7 +117,7 @@
           <span class="vital-max">/ <span id="val-hp-max">20</span></span>
           <button class="btn-mini" onclick="App.adjustVital('hp', 1)">+</button>
         </div>
-        <small id="hp-warning" class="vital-note">⌊E/5⌋ + 15</small>
+        <small id="hp-warning" class="vital-note">⌊E Base / 5⌋ + 15</small>
       </div>
 
       <div class="vital-card">
@@ -122,7 +126,7 @@
           <button class="btn-mini" onclick="App.adjustVital('ap', -1)">-</button>
           <span id="val-ap" class="vital-value">5</span>
           <span class="vital-max">/ <span id="val-ap-max">5</span></span>
-          <button class="btn-mini" onclick="App.resetAP()" title="Novo Turno">↻</button>
+          <button class="btn-mini" onclick="App.resetAP()" title="Novo Turno (restaura PA e zera contadores)">↻</button>
         </div>
         <small id="val-init" class="vital-note">Iniciativa: Agilidade 50</small>
       </div>
@@ -135,7 +139,7 @@
           <span class="vital-max">/ <span id="val-luck-max">50</span></span>
           <button class="btn-mini" onclick="App.recoverSessionLuck()" title="Recuperar 1d10 entre sessões">+1d10</button>
         </div>
-        <small class="vital-note">Gasto 1-para-1 em falhas</small>
+        <small class="vital-note">1-para-1 (Falha ou +Grau)</small>
       </div>
 
       <div class="vital-card" id="card-rad">
@@ -158,12 +162,12 @@
       </div>
 
       <div class="vital-card" id="card-weight">
-        <div class="vital-label">CARGA & CAPS</div>
+        <div class="vital-label">CARGA (1×S)</div>
         <div class="vital-controls">
           <span id="val-weight" class="vital-value">0.0</span>
-          <span class="vital-max">/ <span id="val-weight-max">100</span> kg</span>
+          <span class="vital-max">/ <span id="val-weight-max">50</span> kg</span>
         </div>
-        <small id="val-weight-status" class="vital-note">Normal (2×S)</small>
+        <small id="val-weight-status" class="vital-note">Normal (1×S)</small>
       </div>
     </div>
 
@@ -180,9 +184,9 @@
       <div class="panel">
         <div class="panel-header">
           <h3>ATRIBUTOS S.P.E.C.I.A.L.</h3>
-          <label class="toggle-pa">
+          <label class="toggle-pa" id="pa-toggle-wrap">
             <input type="checkbox" id="toggle-power-armor" onchange="App.togglePowerArmor(this.checked)" />
-            <span>Power Armor Vestida (+10% S, +30% Res. Rad, anula peso)</span>
+            <span id="pa-toggle-label">Power Armor Vestida (+10% S, +30% Res. Rad, anula peso)</span>
           </label>
         </div>
         <div id="special-grid" class="special-grid"></div>
@@ -191,7 +195,7 @@
       <div class="panel">
         <div class="panel-header">
           <h3>AS 13 PERÍCIAS ENXUTAS (d% ROLL-UNDER)</h3>
-          <span class="muted">Clique no valor para rolar • Marque ☑ no sucesso</span>
+          <span class="muted small">Clique em 🎲 para rolar • Marque ☑ no sucesso</span>
         </div>
         <div class="table-wrap">
           <table class="data-table">
@@ -215,25 +219,34 @@
 
     <!-- ABA 2: COMBATE & ARSENAL -->
     <section id="tab-combat" class="tab-content hidden">
+      <!-- Estado Tático da Rodada -->
       <div class="panel">
         <div class="panel-header">
-          <h3>REFERÊNCIA RÁPIDA DE PA & REAÇÕES</h3>
-          <span class="badge">5 PA / Turno</span>
+          <h3>ESTADO DE COMBATE & SOBREVIVÊNCIA</h3>
+          <button class="btn btn-outline btn-sm" onclick="App.resetAP()">↻ Novo Turno</button>
         </div>
-        <div class="pa-reference-grid">
-          <div><strong>1 PA:</strong> Mover 3m (máx 15m), Ataque Leve, Recarregar Pistola/Energia, Usar Stimpak/Chem, Sacar Arma, Destravar Simples.</div>
-          <div><strong>2 PA:</strong> Ataque Médio (Rifle/Escopeta/Marreta/Granada), Recarregar Rifle/Pesada, Destravar Grave (+Reparo).</div>
-          <div><strong>+1 PA:</strong> Rajada Automática (SMG/Fuzil: 5 balas + Dado de Bônus). <strong>3 PA:</strong> Arma Pesada (Minigun/Míssil).</div>
-          <div><strong>0 PA (Reações):</strong> Esquivar (≥ grau atacante) ou Contra-Atacar (> grau atacante). 2º+ ataque sofre 1 Dado de Penalidade.</div>
-        </div>
+        <div class="combat-status-grid" id="combat-status-grid"></div>
       </div>
 
       <div class="panel">
         <div class="panel-header">
-          <h3>ARMAS EQUIPADAS & NO INVENTÁRIO</h3>
+          <h3>ARMAS EQUIPADAS & V.A.T.S.</h3>
           <button class="btn btn-primary btn-sm" onclick="App.openCatalogModal('weapons')">+ Adicionar Arma</button>
         </div>
         <div id="combat-weapons-list" class="weapons-list"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>REFERÊNCIA RÁPIDA DE PA, ALCANCES & REAÇÕES (v3)</h3>
+          <span class="badge">Máx. 2–3 Ataques/Turno</span>
+        </div>
+        <div class="pa-reference-grid">
+          <div><strong>1 PA:</strong> Mover 3m (máx 15m), Ataque Leve, Recarregar Pistola/Energia, Stimpak/Chem, Sacar Arma, Destravar Simples.</div>
+          <div><strong>2 PA:</strong> Ataque Médio (Rifle/Escopeta/Marreta/Granada), Recarregar Rifle/Pesada, Destravar Grave (+Reparo).</div>
+          <div><strong>+1 PA Rajada / 3 PA Pesada:</strong> Rajada (+5 balas, +1 Bônus). Limite: 2 ataques/turno (3 c/ 6+ PA); 2º (-1 Pen.), 3º (-2 Pen.).</div>
+          <div><strong>Alcances & Reações (0 PA):</strong> Queima-roupa ≤3m • Curto 4–15m • Médio 16–40m • Longo 41–100m. Esquiva (≥ grau) / Contra-Ataque (&gt; grau).</div>
+        </div>
       </div>
     </section>
 
@@ -260,7 +273,7 @@
         <div class="panel">
           <div class="panel-header">
             <h3>STATUS QUÍMICO & VÍCIOS</h3>
-            <button class="btn btn-outline btn-sm" onclick="App.addAddictionPrompt()">+ Registrar Vício</button>
+            <button class="btn btn-outline btn-sm" onclick="App.openAddAddictionModal()">+ Registrar Vício</button>
           </div>
           <p class="muted small">Após usar Jet, Psycho, Buffout, Mentats ou Med-X, teste Resistência (E) com 1 Dado de Penalidade (salvo Perk Resistente a Químicos).</p>
           <div id="addictions-list" class="addictions-list"></div>
@@ -280,12 +293,56 @@
 
       <div class="panel">
         <h3>HISTÓRICO, FACÇÃO & ANOTAÇÕES DE SESSÃO</h3>
-        <textarea id="sheet-notes" rows="6" class="textarea-full" placeholder="Anotações de campanha, contatos, missões, abrigos..." onchange="App.updateField('notes', this.value)"></textarea>
+        <textarea id="sheet-notes" rows="6" class="textarea-full" placeholder="Anotações de campanha, contatos, missões, abrigos, mods instalados..." onchange="App.updateField('notes', this.value)"></textarea>
       </div>
     </section>
   </main>
 
-  <!-- MODAL GENÉRICO (ROLADOR d%, CATÁLOGO, GUIA DE REGRAS, TEMA) -->
+  <!-- TELA 4: MODO MESTRE (BESTIÁRIO & RASTREADOR DE INICIATIVA) -->
+  <main id="view-gm" class="container hidden">
+    <div class="section-header">
+      <div>
+        <h2>MODO MESTRE — BESTIÁRIO & COMBATE</h2>
+        <p class="muted">22 criaturas/NPCs do Capítulo 07 + rastreador de iniciativa ordenado por Agilidade.</p>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-outline" onclick="App.goHome()">← Voltar às Fichas</button>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <!-- Rastreador de Iniciativa -->
+      <div class="panel">
+        <div class="panel-header">
+          <h3>⚔️ RASTREADOR DE INICIATIVA</h3>
+          <div class="btn-group">
+            <button class="btn btn-outline btn-sm" onclick="App.addPlayersToCombat()">+ Importar Fichas</button>
+            <button class="btn btn-outline btn-sm" onclick="App.nextCombatRound()">↻ Nova Rodada</button>
+            <button class="btn btn-danger btn-sm" onclick="App.clearCombatTracker()">Limpar</button>
+          </div>
+        </div>
+        <div id="gm-combat-round" class="muted small" style="margin-bottom:8px;">Rodada 1</div>
+        <div id="gm-combat-list" class="inventory-list"></div>
+      </div>
+
+      <!-- Bestiário Pesquisável -->
+      <div class="panel">
+        <div class="panel-header">
+          <h3>☢️ BESTIÁRIO DO ERMO</h3>
+          <select id="gm-bestiary-cat" class="select-inline" onchange="App.renderGMView()">
+            <option value="ALL">Todas as Categorias</option>
+            <option value="Humanos & Raiders">Humanos & Raiders</option>
+            <option value="Super Mutantes & Ghouls">Super Mutantes & Ghouls</option>
+            <option value="Insetos, Fauna & Robôs">Insetos, Fauna & Robôs</option>
+          </select>
+        </div>
+        <input id="gm-bestiary-search" type="text" placeholder="Buscar criatura, nível ou ataque..." style="width:100%; margin-bottom:10px;" oninput="App.renderGMView()" />
+        <div id="gm-bestiary-list" class="inventory-list" style="max-height:60vh; overflow-y:auto;"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL GENÉRICO -->
   <div id="modal-backdrop" class="modal-backdrop hidden" onclick="App.closeModal(event)">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-header">
