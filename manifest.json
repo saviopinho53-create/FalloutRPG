@@ -1,7 +1,7 @@
 {
-  "name": "Fallout CoC — Gerenciador de Fichas",
+  "name": "Fallout CoC — Pip-Boy S.O.S. v3",
   "short_name": "Pip-Boy RPG",
-  "description": "Criador e gerenciador de fichas offline/online para Fallout: Sobrevivência no Ermo (d% CoC).",
+  "description": "Criador de fichas, rolador d%, combate tático e Modo Mestre offline/online para Fallout: Sobrevivência no Ermo (d% CoC v3).",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
